@@ -1531,11 +1531,15 @@ function mdLeftovers(src){
   }
   return out;
 }
+// the helper leaves «> ✍️ Даша, здесь: …» where Dasha's own example or photo goes: they must not be published as they are
+// (only here, in the editors: the server accepts drafts with them, they are made for Dasha)
+const mdTodo = src => String(src||'').split('\n').map((l,i)=>/✍️\s*Даша,\s*здесь/i.test(l) ? {n:i+1, text:l.trim().replace(/^>\s*/,'').slice(0,80), why:'заготовка помощника: впишите сюда своё (пример, мнение, фото) или удалите строку'} : null).filter(Boolean);
+const mdProblems = src => mdTodo(src).concat(mdLeftovers(src)).sort((a,b)=>a.n-b.n);
 // a warning under an editor: what the site will not show, line by line (empty when all is well)
 function mdWarn(box, src){
-  const bad = mdLeftovers(src);
+  const bad = mdProblems(src);
   box.hidden = !bad.length;
-  box.replaceChildren(...(bad.length ? [h('b',null,'⚠️ Сайт не покажет эту разметку — поправьте перед публикацией:'),
+  box.replaceChildren(...(bad.length ? [h('b',null,'⚠️ Поправьте перед публикацией:'),
     h('ul',null, bad.slice(0,8).map(x=>h('li',null, 'строка '+x.n+': «'+x.text+'» — '+x.why))), bad.length > 8 ? h('p',null,'…и ещё '+(bad.length-8)) : null] : []));
   return bad;
 }
@@ -5246,8 +5250,9 @@ function paintDrafts(el){
 }
 async function publishDraft(d, v, btn){
   if (!v.title || !v.body){ toast('Нужны заголовок и текст'); return; }
-  const bad = mdLeftovers(v.body);
-  if (bad.length && !confirm('В тексте есть разметка, которую сайт не покажет (строк: '+bad.length+'), — она видна под текстом. Опубликовать всё равно?')) return;
+  const todo = mdTodo(v.body).length, bad = mdLeftovers(v.body).length;
+  if ((todo || bad) && !confirm((todo ? 'В тексте остались заготовки «✍️ Даша, здесь» ('+todo+'): впишите туда своё или удалите. ' : '')+
+    (bad ? 'В тексте есть разметка, которую сайт не покажет (строк: '+bad+'). ' : '')+'Всё это видно под текстом. Опубликовать всё равно?')) return;
   if (EDIT.on && EDIT.dirty){ toast('Сначала сохраните или отмените правки сайта'); return; }
   btn.disabled = true; btn.textContent = 'Публикую…';
   try{
