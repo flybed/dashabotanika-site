@@ -13,7 +13,7 @@ const ADMIN = [process.env.ADMIN || 'w0@test.local', process.env.ADMIN_PASS || '
 const fails = [];
 const check = (n, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) fails.push(n); };
 const call = async (m, p, b, t) => { const r = await fetch(B + '/api' + p, { method: m, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: t } : {}) }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
-const BAD = 'Подводка.\n\n| Вариант | След |\n| Ёлка | 40 кг |\n\n#### Мелкий заголовок\n\nТекст <b>жирный</b>.';
+const BAD = 'Подводка.\n\n| Вариант | След |\n| Ёлка | 40 кг |\n\n#### Мелкий заголовок\n\nТекст <b>жирный</b>.\n\n> ✍️ Даша, здесь: ваш пример';
 (async () => {
   const src = fs.readFileSync(path.join(__dirname, '../site/js/app.js'), 'utf8');
   const leftovers = new Function(src.match(/function mdLeftovers\(src\)\{[\s\S]*?\n\}\n/)[0] + '; return mdLeftovers')();
@@ -28,8 +28,8 @@ const BAD = 'Подводка.\n\n| Вариант | След |\n| Ёлка | 40
   const r1 = await call('POST', '/collections/drafts/records', draft, t);
   const msg = JSON.stringify(r1.body);
   check('server: a draft with a table without «|---|», «####» and <b> is refused (400) with the lines', r1.status === 400 && msg.includes('|---|') && msg.includes('####') && msg.includes('HTML'));
-  const r2 = await call('POST', '/collections/drafts/records', Object.assign({}, draft, { body: 'Подводка.\n\n| Вариант | След |\n|---|---|\n| Ёлка | 40 кг |\n\nКурсив *Eisenia fetida* и _так_.' }), t);
-  check('server: a correct draft (table with «|---|», *italic*) is accepted', r2.status === 200);
+  const r2 = await call('POST', '/collections/drafts/records', Object.assign({}, draft, { body: 'Подводка.\n\n| Вариант | След |\n|---|---|\n| Ёлка | 40 кг |\n\nКурсив *Eisenia fetida* и _так_.\n\n> ✍️ Даша, здесь: ваше фото ведра' }), t);
+  check('server: a correct draft (table with «|---|», *italic*, a «✍️ Даша, здесь» note for Dasha) is accepted', r2.status === 200);
   const id = r2.body.id;
   // Dasha's own change (not the author) is saved even with a mistake: the editor warns her instead
   const r3 = await call('PATCH', '/collections/drafts/records/' + id, { body: BAD }, t);
@@ -48,7 +48,7 @@ const BAD = 'Подводка.\n\n| Вариант | След |\n| Ёлка | 40
     const card = p.locator('.li.draft:has(.draft-ed)').first();
     await card.locator('.md-warn').waitFor({ timeout: 10000 });
     const w = await card.locator('.md-warn').innerText();
-    check('draft editor: the warning names the lines (table, ####, HTML)', w.includes('Сайт не покажет') && w.includes('|---|') && w.includes('####') && w.includes('HTML'));
+    check('draft editor: the warning names the lines (table, ####, HTML, the helper\'s «✍️ Даша, здесь» note)', w.includes('Поправьте перед публикацией') && w.includes('|---|') && w.includes('####') && w.includes('HTML') && w.includes('заготовка помощника'));
     let asked = '';
     p.once('dialog', (d) => { asked = d.message(); d.dismiss(); });
     await card.locator('button', { hasText: 'Опубликовать' }).click(); await p.waitForTimeout(500);
