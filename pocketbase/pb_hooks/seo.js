@@ -565,13 +565,17 @@ function page(path, d, k, app) {
   }
   if (path === "/darom") {
     // учебные примеры из контента — не вещи: у них нет своей страницы, в каталог для поиска их не выводим
-    const own = (d.market || []).filter((it) => !it.example), cities = daromCities(app)
-    return Object.assign(base, {
+    const own = (d.market || []).filter((it) => !it.example), cities = daromCities(app), items = listings(app)
+    // пустой каталог поисковикам не показываем: Яндекс считает такую страницу некачественной (14.12.2026 убрал её из
+    // поиска). Как только появится вещь, страница сама снова открыта для поиска и вернётся в карту сайта
+    const empty = !own.length && !items.length
+    return Object.assign(base, { noindex: empty, robots: "noindex, follow",
       title: "Вещи даром: отдать ненужное тем, кому пригодится — DashaBotanika",
       description: "Вещи даром на DashaBotanika: отдавайте бесплатно то, что ещё послужит другим, и забирайте нужное рядом с домом. Без продажи — каждое объявление проверяет модератор.",
       crumbs: [["Вещи даром", "/darom"]],
       body: sec("market", "Вторая жизнь вещей", "Вещи даром", "Отдавайте бесплатно то, что ещё послужит другим. Без продажи и обмена — так честно и безопасно.",
-        own.map((it) => `<article><h3>${esc(it.title)}</h3><p>Даром · ${esc(priceLabel(it))}${it.city ? " · " + esc(it.city) : ""}</p>${it.note ? `<p>${esc(it.note)}</p>` : ""}</article>`).concat(listings(app).map(daromCard)).join("\n") +
+        own.map((it) => `<article><h3>${esc(it.title)}</h3><p>Даром · ${esc(priceLabel(it))}${it.city ? " · " + esc(it.city) : ""}</p>${it.note ? `<p>${esc(it.note)}</p>` : ""}</article>`).concat(items.map(daromCard)).join("\n") +
+        (empty ? `<p><b>Вещей пока нет — станьте первым.</b> Первое объявление увидят все, кто заглянет в «Вещи даром».</p><p><a href="/kabinet?tab=register&amp;next=things">Отдать первую вещь</a></p>` : "") +
         (cities.length ? `<h2>Вещи даром по городам</h2><p>${cities.map(({ city: c }) => `<a href="/darom/${slugify(c)}">Отдам даром ${esc(inCity(c))}</a>`).join(" · ")}</p>` : ""), true),
     })
   }
@@ -805,6 +809,8 @@ function pageUrls(app) {
   const k = constants()
   const urls = [["/", "weekly", "1.0"], ["/zhurnal", "daily", "0.9"], ["/eda", "monthly", "0.8"], ["/sortirovka", "monthly", "0.8"], ["/servisy", "weekly", "0.8"], ["/moda", "monthly", "0.7"],
     ["/tovary", "monthly", "0.8"], ["/darom", "daily", "0.8"], ["/eko-test", "monthly", "0.7"], ["/igra", "monthly", "0.6"], ["/mify", "monthly", "0.7"], ["/vozduh", "monthly", "0.6"], ["/mir", "weekly", "0.5"], ["/o-proekte", "monthly", "0.5"]]
+    // пустой каталог «Вещей даром» скрыт от поиска (см. page) — и в карте сайта его нет
+    .filter(([u]) => u !== "/darom" || (d.market || []).some((it) => !it.example) || listings(app).length > 0)
     .map(([u, f, p]) => `  <url><loc>${ORIGIN}${u}</loc><changefreq>${f}</changefreq><priority>${p}</priority></url>`)
   urls.push(`  <url><loc>${ORIGIN}/markirovka</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`)
   k.RECYCLE_PAGES.forEach((g) => urls.push(`  <url><loc>${ORIGIN}${guideUrl(g)}</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`))

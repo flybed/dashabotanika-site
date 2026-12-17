@@ -50,7 +50,8 @@ st, html, _ = req('GET','/seo/page', None, None, {'X-Seo-Path':'/darom'})
 body = html.split('<div id="app">')[1].split('</div>\n<script')[0] if '<div id="app">' in html else ''
 check('/darom has its own page for search engines', st == 200 and '<h1>Вещи даром</h1>' in body and 'Продам' not in body)
 st, xml, _ = req('GET','/seo/sitemap')
-check('sitemap lists /darom and not /baraholka', '/darom</loc>' in xml and '/baraholka' not in xml)
+# no approved thing in this test's base: the empty catalog is not in the sitemap (17.12.2026; tests/seo_darom_empty_test.sh)
+check('sitemap: no /baraholka, the empty /darom not listed', '/darom</loc>' not in xml and '/baraholka' not in xml)
 print('ALL OK' if not fails else 'FAILED: ' + ', '.join(fails))
 raise SystemExit(1 if fails else 0)
 PY
