@@ -11,6 +11,9 @@ routerAdd("GET", "/api/seo/page", (e) => {
   // статья переехала на новый адрес (old_slugs) или её открыли по id — навсегда на основной адрес
   const art = require(`${__hooks}/seo.js`).articleMoved(e.app, path)
   if (art) return e.redirect(301, art)
+  // справочник «Куда сдать», склеенный со статьёй журнала, — навсегда на статью
+  const gd = require(`${__hooks}/seo.js`).guideMoved(e.app, path)
+  if (gd) return e.redirect(301, gd)
   const r = require(`${__hooks}/seo.js`).render(e.app, path)
   e.response.header().set("Cache-Control", "no-cache")
   return e.html(r.status, r.html)

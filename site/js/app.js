@@ -386,9 +386,16 @@ const MARK_FAQ = [
 const MOVED_ARTICLES = {'ah338y2n':'/markirovka'};
 // статьи, которые не нужно показывать поисковикам (короткие новости о сайте): на сайте остаются
 const NOINDEX_ARTICLES = ['a3'];
-const guideUrl = g => g.kind==='mark' ? '/markirovka/'+g.s.replace('markirovka-','') : '/sortirovka/'+g.s;
+// справочник «Куда сдать», склеенный со статьёй журнала на ту же тему (решение владельца 19.12.2026: поисковики видели
+// две похожие страницы и не показывали ни одну): адрес справочника навсегда (301) ведёт на статью, ссылки сайта — сразу
+// на неё, а «что принимают / как подготовить» показывается внутри статьи. [адрес справочника → id статьи]
+const GUIDE_ARTICLE = {'batareyki':'akx7cplf','tekhnika':'a2xib8vj','lampochki':'a9gd52p3','odezhda':'abgrqu23','tetrapak':'asunifmf'};
+const GUIDE_PATH = g => g.kind==='mark' ? '/markirovka/'+g.s.replace('markirovka-','') : '/sortirovka/'+g.s;
+// the article a guide was merged into (only while that article is on the site)
+const guideArticle = g => GUIDE_ARTICLE[g.s] ? liveArticles().find(a=>a.id===GUIDE_ARTICLE[g.s]) : null;
+const guideUrl = g => (a => a ? articleUrl(a) : GUIDE_PATH(g))(guideArticle(g));
 const GUIDE_RE = /^\/(sortirovka|markirovka)\/[a-z0-9-]+$/;
-const guideOf = path => RECYCLE_PAGES.find(g=>guideUrl(g)===path);
+const guideOf = path => RECYCLE_PAGES.find(g=>GUIDE_PATH(g)===path);
 const guideRef = s => s==='markirovka' ? {url:'/markirovka', name:'Маркировка пластика', ic:'🔎'} : (g => g && {url:guideUrl(g), name:g.name, ic:g.ic})(RECYCLE_PAGES.find(g=>g.s===s));
 const ACCEPT_LVL = ['Почти не принимают','Принимают редко','Принимают в части пунктов','Принимают часто'];
 
@@ -1871,6 +1878,21 @@ function guideRel(g){
 const gList = (items, cls) => h('ul',{class:'g-list '+(cls||'')}, items.map(t=>h('li',null,t)));
 // articles shown on the site: without those merged into a site page (MOVED_ARTICLES); STATE keeps them all, so saving loses nothing
 const liveArticles = () => STATE.articles.filter(a=>!MOVED_ARTICLES[a.id]);
+// an article that absorbed a «where to hand in» guide (GUIDE_ARTICLE): the guide's short sheet at its end
+function guideCheat(it){
+  const g = RECYCLE_PAGES.find(x=>GUIDE_ARTICLE[x.s]===it.id); if (!g) return null;
+  return h('section',{class:'guide art-cheat',id:'kuda-sdat'},
+    h('h2',null,'Шпаргалка: что принимают и как подготовить'),
+    h('div',{class:'g-grid'},
+      h('div',{class:'card g-yes'}, h('h3',null,'✅ Принимают'), gList(g.yes)),
+      h('div',{class:'card g-no'}, h('h3',null,'❌ Не принимают'), gList(g.no))),
+    h('div',{class:'g-grid'},
+      h('div',{class:'card'}, h('h3',null,'Как подготовить'), h('ol',{class:'g-steps'}, g.prep.map(t=>h('li',null,t)))),
+      h('div',{class:'card'}, h('h3',null,'Где сдать'), g.where ? gList(g.where) : null,
+        h('div',{style:'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px'},
+          h('a',{class:'btn small',href:'/servisy'},'📍 Пункты в вашем городе'),
+          h('a',{class:'btn ghost small',href:'https://recyclemap.ru',target:'_blank',rel:'noopener'},'Карта RecycleMap')))));
+}
 // the second half of a «where to hand in» page (GUIDE_MORE): what happens next, common mistakes, the journal on the topic
 function guideMoreBlock(g){
   const m = GUIDE_MORE.find(x=>x[0]===g.s); if (!m) return null;
@@ -1888,6 +1910,9 @@ function aboutBlock(path){
 }
 function guidePage(path){
   const g = guideOf(path);
+  // merged into an article: the server answers this address with 301; inside the site — just open the article
+  const merged = g && guideArticle(g);
+  if (merged){ history.replaceState(null,'',articleUrl(merged)+location.search+location.hash); return articlePage(articleUrl(merged)); }
   if (!g) return {title:'Страница не найдена — DashaBotanika', render:()=>[h('section',{class:'band'}, h('div',{class:'wrap'}, h('h1',null,'Страница не найдена'), h('a',{class:'btn',href:'/sortirovka'},'Как сортировать')))]};
   return {title:g.title, render:()=>{
     const mark = g.kind==='mark';
@@ -2069,6 +2094,7 @@ function articlePage(path){
       // «Коротко»: the direct answer to the question in the title — the part search engines quote
       it.answer ? h('div',{class:'art-answer'}, h('div',{class:'art-answer-t'},'Коротко'), h('p',null, mdInline(it.answer))) : null,
       ...articleBody(it.body, midCta(it)),
+      guideCheat(it),
       h('div',{class:'art-end',role:'separator','aria-hidden':'true'},'❦ ❦ ❦'),
       // the like comes right where reading ends, before everything else
       h('div',{class:'art-like'}, h('p',{class:'art-like-q'},'Понравилась статья?'), likeBtn('articles:'+it.id, true),

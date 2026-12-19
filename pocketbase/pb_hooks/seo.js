@@ -114,7 +114,7 @@ function constants() {
     try { out[name] = m ? new Function(`return ${m[1]}`)() : [] } catch (err) { out[name] = [] }
   })
   // объекты-справочники (одной строкой: const X = {…};)
-  ;["MAT_WHERE", "MOVED_ARTICLES"].forEach((name) => {
+  ;["MAT_WHERE", "MOVED_ARTICLES", "GUIDE_ARTICLE"].forEach((name) => {
     const m = src.match(new RegExp(`const ${name} = (\\{[\\s\\S]*?\\});`))
     try { out[name] = m ? new Function(`return ${m[1]}`)() : {} } catch (err) { out[name] = {} }
   })
@@ -475,7 +475,20 @@ const SECTION_PAGES = {
 }
 
 // Справочник «куда сдать» (RECYCLE_PAGES из app.js): страница на каждый вид вторсырья и код пластика.
-const guideUrl = (g) => (g.kind === "mark" ? "/markirovka/" + g.s.replace("markirovka-", "") : "/sortirovka/" + g.s)
+const guidePath = (g) => (g.kind === "mark" ? "/markirovka/" + g.s.replace("markirovka-", "") : "/sortirovka/" + g.s)
+// справочник, склеенный со статьёй (GUIDE_ARTICLE в app.js): ссылки ведут сразу на статью (g._to ставит linkGuides)
+const guideUrl = (g) => g._to || guidePath(g)
+function linkGuides(d, k) {
+  const map = k.GUIDE_ARTICLE || {}, arts = liveArticles(d, k)
+  ;(k.RECYCLE_PAGES || []).forEach((g) => { const a = map[g.s] && arts.find((x) => x.id === map[g.s]); if (a) g._to = "/zhurnal/" + articleSlug(a) })
+  return k
+}
+// шпаргалка справочника внутри статьи, в которую он перенесён (то же, что guideCheat в app.js)
+function guideCheatHtml(k, a) {
+  const g = (k.RECYCLE_PAGES || []).find((x) => (k.GUIDE_ARTICLE || {})[x.s] === a.id)
+  return g ? `<section id="kuda-sdat"><h2>Шпаргалка: что принимают и как подготовить</h2><h3>Принимают</h3>${ul(g.yes)}<h3>Не принимают</h3>${ul(g.no)}` +
+    `<h3>Как подготовить</h3><ol>${g.prep.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>${g.where ? `<h3>Где сдать</h3>${ul(g.where)}` : ""}<p><a href="/servisy">Пункты приёма в вашем городе</a></p></section>` : ""
+}
 const ul = (list) => `<ul>${(list || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
 // практическая статья о маркировке (та же, что MARK_ARTICLE в site/js/app.js); адрес — по её текущему slug
 const MARK_ARTICLE = "ah338y2n"
@@ -679,7 +692,7 @@ function page(path, d, k, app) {
   }
   const gm = path.match(/^\/(sortirovka|markirovka)\/([a-z0-9-]+)$/)
   if (gm) {
-    const g = k.RECYCLE_PAGES.find((x) => guideUrl(x) === path)
+    const g = k.RECYCLE_PAGES.find((x) => guidePath(x) === path)
     if (!g) return null
     return Object.assign(base, { title: g.title, description: g.desc, ld: faqLd(g),
       crumbs: g.kind === "mark" ? [["Сортировка", "/sortirovka"], ["Маркировка пластика", "/markirovka"], [g.name, path]] : [["Сортировка", "/sortirovka"], [g.name, path]],
@@ -705,7 +718,7 @@ function page(path, d, k, app) {
         dateModified: a.updated || a.date || undefined, inLanguage: "ru", image: image || undefined,
         author: { "@type": "Person", name: about.name || "Даша", url: ORIGIN + "/o-proekte", description: bio || undefined }, publisher: { "@id": ORIGIN + "/#org" }, mainEntityOfPage: ORIGIN + url }]
         .concat(faq.length ? [{ "@type": "FAQPage", mainEntity: faq.map(([q, x]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: x } })) }] : []),
-      body: `<article class="band"><div class="wrap"><p><a href="/zhurnal">Журнал</a></p><h1>${esc(a.title)}</h1>${a.date ? `<p><time datetime="${esc(a.date)}">${esc(a.date)}</time></p>` : ""}${a.image ? coverImg(a.image, (a.image_alt || "").trim() || a.title) : ""}<p class="lead">${esc(a.lead)}</p>\n${a.answer ? `<section class="answer"><h2>Коротко</h2><p>${mdInline(a.answer)}</p></section>\n` : ""}${mdHtml(a.body)}\n<aside class="author"><p>Автор — <a href="/o-proekte">${esc(about.name || "Даша")}</a>, DashaBotanika.${bio ? " " + esc(cut(bio, 220)) : ""}</p>${a.updated && a.updated > (a.date || "") ? `<p>Обновлено: <time datetime="${esc(a.updated)}">${esc(a.updated)}</time></p>` : ""}</aside>` +
+      body: `<article class="band"><div class="wrap"><p><a href="/zhurnal">Журнал</a></p><h1>${esc(a.title)}</h1>${a.date ? `<p><time datetime="${esc(a.date)}">${esc(a.date)}</time></p>` : ""}${a.image ? coverImg(a.image, (a.image_alt || "").trim() || a.title) : ""}<p class="lead">${esc(a.lead)}</p>\n${a.answer ? `<section class="answer"><h2>Коротко</h2><p>${mdInline(a.answer)}</p></section>\n` : ""}${mdHtml(a.body)}\n${guideCheatHtml(k, a)}<aside class="author"><p>Автор — <a href="/o-proekte">${esc(about.name || "Даша")}</a>, DashaBotanika.${bio ? " " + esc(cut(bio, 220)) : ""}</p>${a.updated && a.updated > (a.date || "") ? `<p>Обновлено: <time datetime="${esc(a.updated)}">${esc(a.updated)}</time></p>` : ""}</aside>` +
         ((rel) => rel.length ? `<nav class="art-more"><h2>Читайте также</h2><ul>${rel.map((x) => `<li><a href="/zhurnal/${esc(articleSlug(x))}">${esc(x.title)}</a></li>`).join("")}</ul></nav>` : "")(relatedArticles(arts, a)) +
         `</div></article>`,
     })
@@ -760,7 +773,7 @@ function liteData(d, path) {
 
 function render(app, path) {
   const tpl = read(`${SITE}/index.html`)
-  const d = content(app, tpl), k = constants()
+  const d = content(app, tpl), k = linkGuides(d, constants())
   let p = page(path, d, k, app), status = 200
   if (p && p.status) status = p.status
   if (!p) { p = page("/", d, k, app); status = 404; p.noindex = true; p.title = "Страница не найдена — DashaBotanika" }
@@ -813,7 +826,8 @@ function pageUrls(app) {
     .filter(([u]) => u !== "/darom" || (d.market || []).some((it) => !it.example) || listings(app).length > 0)
     .map(([u, f, p]) => `  <url><loc>${ORIGIN}${u}</loc><changefreq>${f}</changefreq><priority>${p}</priority></url>`)
   urls.push(`  <url><loc>${ORIGIN}/markirovka</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`)
-  k.RECYCLE_PAGES.forEach((g) => urls.push(`  <url><loc>${ORIGIN}${guideUrl(g)}</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`))
+  linkGuides(d, k)
+  k.RECYCLE_PAGES.filter((g) => !g._to).forEach((g) => urls.push(`  <url><loc>${ORIGIN}${guideUrl(g)}</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`))
   // «Вещи даром»: только города, которые можно индексировать (см. daromCities); сами вещи — listingUrls
   daromCities(app).filter((c) => c.indexable).forEach((c) => urls.push(`  <url><loc>${ORIGIN}/darom/${slugify(c.city)}</loc>${lastmod(c.last)}<changefreq>daily</changefreq><priority>0.7</priority></url>`))
   serviceCities(app).filter((c) => cityIndexable(app, c)).forEach((c) => urls.push(`  <url><loc>${ORIGIN}/kuda-sdat/${slugify(c)}</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>`))
@@ -857,4 +871,13 @@ function articleMoved(app, path) {
   return a ? "/zhurnal/" + articleSlug(a) : null
 }
 
-module.exports = { render, sitemap, slugify, articleSlug, itemTitle, suspectedDupes, afterSave, reindexAll, articleMoved }
+// адрес справочника, склеенного со статьёй (GUIDE_ARTICLE в app.js), — навсегда на статью; иначе null
+function guideMoved(app, path) {
+  const m = path.match(/^\/sortirovka\/([a-z0-9-]+)$/)
+  if (!m) return null
+  const k = linkGuides(content(app, read(`${SITE}/index.html`)), constants())
+  const g = k.RECYCLE_PAGES.find((x) => x.s === m[1])
+  return g && g._to ? g._to : null
+}
+
+module.exports = { guideMoved, render, sitemap, slugify, articleSlug, itemTitle, suspectedDupes, afterSave, reindexAll, articleMoved }
