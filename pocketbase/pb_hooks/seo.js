@@ -379,10 +379,19 @@ function sec(id, eyebrow, title, lead, body, h1) {
 const productsHtml = (list) => list.map((p) => `<article><h3>${esc(p.title)}</h3>${p.replaces ? `<p>Вместо: ${esc(p.replaces)}</p>` : ""}<p>${esc(p.why)}</p></article>`).join("\n")
 // статьи, видимые на сайте: без объединённых со страницей сайта (MOVED_ARTICLES в site/js/app.js)
 const liveArticles = (d, k) => (d.articles || []).filter((a) => !((k && k.MOVED_ARTICLES) || {})[a.id])
-// «Читайте также»: соседние статьи журнала и самые свежие — так на каждую статью ведут ссылки (то же правило в app.js)
+// «Читайте также»: две статьи по теме, соседние в журнале, свежие — одна функция relatedTo в site/js/app.js, читаем её оттуда
 function relatedArticles(list, it) {
-  const i = list.indexOf(it)
-  return [list[i - 1], list[i + 1]].concat(list).filter((a, j, all) => a && a !== it && all.indexOf(a) === j).slice(0, 4)
+  const m = read(`${SITE}/js/app.js`).match(/function relatedTo\(list, it\)\{[\s\S]*?\n\}\n/)
+  return m ? new Function(`${m[0]}; return relatedTo`)()(list, it) : []
+}
+// заголовок вкладки и в поиске: короткий поисковый, если Даша его заполнила, иначе заголовок статьи; « — DashaBotanika»
+// — только пока всё вместе не длиннее 70 знаков (то же artTitle в app.js)
+const artTitle = (a) => a.seo_title || (a.title.length <= 52 ? `${a.title} — DashaBotanika` : a.title)
+// ссылка в тексте статьи на склеенный справочник — сразу на статью (g._to ставит linkGuides)
+function fixGuideHrefs(html, k) {
+  const to = {}
+  ;(k.RECYCLE_PAGES || []).forEach((g) => { if (g._to) to[guidePath(g)] = g._to })
+  return html.replace(/href="(\/sortirovka\/[a-z0-9-]+)"/g, (all, u) => (to[u] ? `href="${to[u]}"` : all))
 }
 // разделы, которые рисует скрипт (воздух, игра, мир): текст о том, как они устроены (PAGE_ABOUT в site/js/app.js)
 function aboutHtml(k, path) {
@@ -406,7 +415,7 @@ const sortSchemeHtml = (k) => `<h3>Сортировка за 3 шага</h3><ol>
   }).join("\n")
 const SECTION_PAGES = {
   "/eda": {
-    title: "Эко-еда: сезонные продукты, рецепты без отходов и меню на неделю — DashaBotanika",
+    title: "Эко-еда: сезонные продукты и рецепты без отходов — DashaBotanika",
     description: "Сезонные продукты, рецепты без отходов, конструктор меню на неделю со списком покупок и подборка кафе, где вкусно и бережно.",
     name: "Еда",
     body: (d, k) => sec("food", "Еда", "Вкусная польза!", "Сезонные продукты вкуснее, дешевле и не летят к нам через полмира. А очистки и хвостики могут стать ещё одним блюдом.",
@@ -417,7 +426,7 @@ const SECTION_PAGES = {
         (d.cafes || []).filter((c) => !c.example).map((c) => `<article><h3>${esc(c.name)}</h3><p>${esc([c.kind, c.city, c.address].filter(Boolean).join(", "))}</p><p>${esc(c.note)}</p>${c.cuisine ? `<p>Кухня: ${esc(c.cuisine)}</p>` : ""}${c.dishes ? `<p>Что попробовать: ${esc(String(c.dishes).split("\n").map((x) => x.replace(/^\s*[-—–•*]\s*/, "").trim()).filter(Boolean).slice(0, 3).join(", "))}</p>` : ""}</article>`).join("\n")),
   },
   "/sortirovka": {
-    title: "Как сортировать мусор дома: что куда сдавать и калькулятор пользы — DashaBotanika",
+    title: "Как сортировать мусор дома: что куда сдавать — DashaBotanika",
     description: "Простая схема сортировки отходов дома: что куда сдавать, как готовить пластик, бумагу, стекло и батарейки, и калькулятор пользы от переработки.",
     name: "Сортировка и переработка",
     body: (d, k) => sec("sort", "Эко-путь", "Начать путь в экологии — легко", "Лучший мусор тот, которого не было.", ladderHtml(k) + sortSchemeHtml(k), true) +
@@ -425,7 +434,7 @@ const SECTION_PAGES = {
         `<p><a href="/servisy">Куда сдать вторсырьё в вашем городе</a></p>`),
   },
   "/moda": {
-    title: "Эко-мода: капсульный гардероб, ткани и вторая жизнь вещей — DashaBotanika",
+    title: "Эко-мода: капсульный гардероб и ткани — DashaBotanika",
     description: "Как одеваться осознанно: капсульный гардероб, шпаргалка по тканям с эко-оценкой, уход за вещами и «Вещи даром», где вещи получают вторую жизнь.",
     name: "Мода",
     body: (d, k) => sec("fashion", "Модная экология", "Одежда и аксессуары", "Самая экологичная вещь та, что уже висит в вашем шкафу.",
@@ -447,7 +456,7 @@ const SECTION_PAGES = {
   },
   "/mify": {
     title: "Мифы о переработке и экологии: что правда, а что нет — DashaBotanika",
-    description: "Правда ли, что жить экологично дорого, один человек ничего не изменит, раздельный мусор всё равно смешивают, бумажный пакет экологичнее пластикового, а пластик перерабатывается бесконечно? Разбираем 15 мифов с фактами и ссылками на источники.",
+    description: "Правда ли, что жить экологично дорого, раздельный мусор всё равно смешивают, а пластик перерабатывается бесконечно? 15 мифов с фактами и источниками.",
     name: "Мифы об экологии",
     body: (d, k) => sec("myths", "Разрушаем мифы", "Мифы о переработке и экологии", "Что из того, что «все знают», правда, а что нет. Коротко, с фактами и тем, что с этим делать.",
       k.MYTHS.map((x) => Array.isArray(x) ? { m: x[0], verdict: "myth", short: x[1], facts: [], todo: x[2] } : x).map((x) => `<article><h3>${x.verdict === "half" ? "Отчасти правда" : "Миф (fake)"}: «${esc(x.m)}»</h3><p>Коротко. ${esc(x.short)}</p>${x.facts.length ? `<ul>${x.facts.map(([t, u, src]) => `<li>${esc(t)} <a href="${esc(u)}" rel="noopener">${esc(src)}</a></li>`).join("")}</ul>` : ""}<p>Что делать. ${esc(x.todo)}</p></article>`).join("\n") + `<p><a href="/eko-test">Пройти эко-тест</a></p>`, true),
@@ -465,7 +474,7 @@ const SECTION_PAGES = {
     body: (d, k) => sec("journal", "Журнал", "Новости и статьи", "Заметки об экологичной жизни.", liveArticles(d, k).map(articleLink).join("\n"), true),
   },
   "/o-proekte": {
-    title: "О проекте DashaBotanika: Даша, контакты и обратная связь — DashaBotanika",
+    title: "О проекте DashaBotanika: Даша, контакты и обратная связь",
     description: "Кто делает DashaBotanika, как связаться с Дашей и как предложить идею или сообщить о замечании.",
     name: "О проекте",
     body: (d) => `<section id="about"><div class="wrap"><h1>${esc((d.about || {}).name || "Даша")}</h1>${paras((d.about || {}).text)}</div></section>\n` +
@@ -571,7 +580,7 @@ function page(path, d, k, app) {
   if (path === "/tovary") {
     return Object.assign(base, {
       title: "Товары, которые делают мир чище — DashaBotanika",
-      description: "Многоразовые вещи, которые один раз покупаешь и годами не производишь мусор: " + (d.products || []).slice(0, 5).map((p) => p.title).join(", ") + ".",
+      description: cut("Многоразовые вещи, которые один раз покупаешь и годами не производишь мусор: " + (d.products || []).slice(0, 5).map((p) => p.title).join(", ") + ".", 160),
       crumbs: [["Товары", "/tovary"]],
       body: sec("goods", "Быт", "Товары, которые делают мир чище", "Главное правило — сначала доносить то, что уже есть дома.", "<p><b>Скоро эти товары можно будет купить</b></p>" + productsHtml(d.products || []), true),
     })
@@ -636,7 +645,7 @@ function page(path, d, k, app) {
     try { items = app.findRecordsByFilter("services", "status = 'approved'", "city,name", 300, 0) } catch (e) {}
     const cities = [...new Set(items.map((r) => r.getString("city")).filter((c) => c && c !== "Вся Россия"))]
     return Object.assign(base, {
-      title: "Полезные сервисы для экологии: куда сдать вторсырьё, батарейки и технику — DashaBotanika",
+      title: "Куда сдать вторсырьё, батарейки и технику — DashaBotanika",
       description: "Подборка компаний и проектов, которые принимают вторсырьё, батарейки, технику и вещи" + (cities.length ? ": " + cities.slice(0, 6).join(", ") + " и вся Россия." : " по всей России."),
       crumbs: [["Полезные сервисы", "/servisy"]],
       body: sec("services", "Куда сдать", "Полезные сервисы для экологии", "Компании и проекты, которые принимают вторсырьё, батарейки, технику и вещи.",
@@ -711,15 +720,15 @@ function page(path, d, k, app) {
     const faq = articleFaq(a.body)
     const about = d.about || {}, bio = String(about.text || "").split(/\n{2,}/)[0].replace(/\s*\(Этот текст.*$/, "").trim()
     return Object.assign(base, {
-      title: a.seo_title || `${a.title} — DashaBotanika`, description: desc, type: "article", canonical: url, image,
+      title: artTitle(a), description: desc, type: "article", canonical: url, image,
       noindex: (k.NOINDEX_ARTICLES || []).indexOf(a.id) >= 0, robots: "noindex, follow",
       crumbs: [["Журнал", "/zhurnal"], [a.title, url]],
       ld: [{ "@type": "Article", headline: a.seo_title || a.title, description: desc, abstract: a.answer || undefined, datePublished: a.date || undefined,
         dateModified: a.updated || a.date || undefined, inLanguage: "ru", image: image || undefined,
         author: { "@type": "Person", name: about.name || "Даша", url: ORIGIN + "/o-proekte", description: bio || undefined }, publisher: { "@id": ORIGIN + "/#org" }, mainEntityOfPage: ORIGIN + url }]
         .concat(faq.length ? [{ "@type": "FAQPage", mainEntity: faq.map(([q, x]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: x } })) }] : []),
-      body: `<article class="band"><div class="wrap"><p><a href="/zhurnal">Журнал</a></p><h1>${esc(a.title)}</h1>${a.date ? `<p><time datetime="${esc(a.date)}">${esc(a.date)}</time></p>` : ""}${a.image ? coverImg(a.image, (a.image_alt || "").trim() || a.title) : ""}<p class="lead">${esc(a.lead)}</p>\n${a.answer ? `<section class="answer"><h2>Коротко</h2><p>${mdInline(a.answer)}</p></section>\n` : ""}${mdHtml(a.body)}\n${guideCheatHtml(k, a)}<aside class="author"><p>Автор — <a href="/o-proekte">${esc(about.name || "Даша")}</a>, DashaBotanika.${bio ? " " + esc(cut(bio, 220)) : ""}</p>${a.updated && a.updated > (a.date || "") ? `<p>Обновлено: <time datetime="${esc(a.updated)}">${esc(a.updated)}</time></p>` : ""}</aside>` +
-        ((rel) => rel.length ? `<nav class="art-more"><h2>Читайте также</h2><ul>${rel.map((x) => `<li><a href="/zhurnal/${esc(articleSlug(x))}">${esc(x.title)}</a></li>`).join("")}</ul></nav>` : "")(relatedArticles(arts, a)) +
+      body: `<article class="band"><div class="wrap"><p><a href="/zhurnal">Журнал</a></p><h1>${esc(a.title)}</h1>${a.date ? `<p><time datetime="${esc(a.date)}">${esc(a.date)}</time></p>` : ""}${a.image ? coverImg(a.image, (a.image_alt || "").trim() || a.title) : ""}<p class="lead">${esc(a.lead)}</p>\n${a.answer ? `<section class="answer"><h2>Коротко</h2><p>${mdInline(a.answer)}</p></section>\n` : ""}${fixGuideHrefs(mdHtml(a.body), k)}\n${guideCheatHtml(k, a)}<aside class="author"><p>Автор — <a href="/o-proekte">${esc(about.name || "Даша")}</a>, DashaBotanika.${bio ? " " + esc(cut(bio, 220)) : ""}</p>${a.updated && a.updated > (a.date || "") ? `<p>Обновлено: <time datetime="${esc(a.updated)}">${esc(a.updated)}</time></p>` : ""}</aside>` +
+        ((rel) => rel.length ? `<nav class="art-more"><h2>Читайте также</h2><ul>${rel.map((x) => `<li><a href="/zhurnal/${esc(articleSlug(x))}">${esc(x.title)}</a></li>`).join("")}</ul></nav>` : "")(relatedArticles(arts.filter((x) => x === a || (k.NOINDEX_ARTICLES || []).indexOf(x.id) < 0), a)) +
         `</div></article>`,
     })
   }
