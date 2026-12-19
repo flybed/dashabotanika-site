@@ -101,7 +101,7 @@ const RECYCLE_PAGES = [
    rel:['tekhnika','lampochki']},
   {s:'bumaga', kind:'mat', ic:'📦', mat:'paper', name:'Бумага и картон',
    h1:'Куда сдать макулатуру: бумага, картон, коробки',
-   title:'Куда сдать макулатуру и картон: что принимают и как подготовить — DashaBotanika',
+   title:'Куда сдать макулатуру и картон: что принимают — DashaBotanika',
    desc:'Какую бумагу принимают в переработку, а какую нет (чеки, стаканчики, жирные коробки), как подготовить макулатуру и куда её сдать.',
    intro:'Бумагу и картон принимают почти везде: в контейнерах для раздельного сбора, экоцентрах и пунктах приёма макулатуры. Главное — сдавать их сухими и чистыми: мокрая и жирная бумага портит всю партию.',
    yes:['Картонные коробки и гофрокартон','Газеты, журналы, буклеты','Офисная бумага, тетради и книги без обложек','Бумажные пакеты и упаковка из картона'],
@@ -114,7 +114,7 @@ const RECYCLE_PAGES = [
    rel:['tetrapak','plastikovye-butylki']},
   {s:'plastikovye-butylki', kind:'mat', ic:'🧴', mat:'pet', name:'Пластиковые бутылки',
    h1:'Куда сдать пластиковые бутылки (ПЭТ, ♳ 1)',
-   title:'Куда сдать пластиковые бутылки ПЭТ: как подготовить и что с крышками — DashaBotanika',
+   title:'Куда сдать пластиковые бутылки ПЭТ и крышки — DashaBotanika',
    desc:'Пластиковые бутылки из ПЭТ (♳ 1) — самый востребованный пластик для переработки. Как подготовить бутылки, что делать с крышками и где их принимают.',
    intro:'Бутылки из-под воды, газировки и масла почти всегда сделаны из ПЭТ — пластика с кодом ♳ 1. Его принимает большинство пунктов приёма и контейнеров для пластика: из него делают новые бутылки, волокно для одежды и упаковку.',
    yes:['Бутылки из-под воды, газировки, кваса','Бутылки из-под растительного масла (ополоснутые)','Прозрачные коробочки с маркировкой ♳ 1 — уточняйте в пункте'],
@@ -127,7 +127,7 @@ const RECYCLE_PAGES = [
    rel:['kryshechki','markirovka-1-pet']},
   {s:'plastik', kind:'mat', ic:'♻️', mat:'hdpe', name:'Пластиковая упаковка',
    h1:'Куда сдать пластик: флаконы, контейнеры, пакеты',
-   title:'Куда сдать пластик: какой принимают, как понять по маркировке — DashaBotanika',
+   title:'Куда сдать пластик и как понять маркировку — DashaBotanika',
    desc:'Какой пластик принимают в переработку, как понять это по цифре в треугольнике, как подготовить флаконы, контейнеры и пакеты и куда их сдать.',
    intro:'Пластик бывает разным, и принимают его по-разному. Подсказка — цифра в треугольнике на дне упаковки: чаще всего берут ♳ 1, ♴ 2 и ♷ 5, реже — ♶ 4 (пакеты и плёнку), почти никогда — ♵ 3, ♸ 6 и ♹ 7.',
    yes:['Флаконы от шампуня и бытовой химии (♴ 2)','Контейнеры и стаканчики от йогурта (♷ 5)','Канистры и крышки (♴ 2, ♷ 5)','Чистые пакеты и плёнка (♶ 4) — в части пунктов'],
@@ -290,7 +290,7 @@ const RECYCLE_PAGES = [
    rel:['kryshechki','plastik']},
   {s:'markirovka-6-ps', kind:'mark', code:'6', ab:'PS (ПС)', ic:'♸', name:'Маркировка 6 PS',
    h1:'Маркировка 6 PS (ПС, ♸): пенопласт и одноразовая посуда',
-   title:'6 PS (полистирол) в треугольнике: пенопласт и одноразовая посуда — куда деть',
+   title:'6 PS (полистирол) в треугольнике: пенопласт — куда деть',
    desc:'Цифра 6 в треугольнике — полистирол (PS, ПС): одноразовая посуда, лотки, пенопласт. Почему его принимают редко и как найти пункт, где берут.',
    intro:'6 PS (ПС, полистирол) — пластик для одноразовой посуды, лотков и коробочек. Вспененный полистирол — это пенопласт. Перерабатывать полистирол можно, но принимают его редко. При этом упаковочный пенопласт и другие изделия из полистирола часто принимают по-разному.',
    where_found:['Пенопласт: упаковка от техники и мебели','Пищевые лотки из вспененного полистирола — из-под мяса, овощей, яиц','Одноразовые стаканы, тарелки и приборы — если на них стоит ♸ 6'],
@@ -395,6 +395,8 @@ const GUIDE_PATH = g => g.kind==='mark' ? '/markirovka/'+g.s.replace('markirovka
 const guideArticle = g => GUIDE_ARTICLE[g.s] ? liveArticles().find(a=>a.id===GUIDE_ARTICLE[g.s]) : null;
 const guideUrl = g => (a => a ? articleUrl(a) : GUIDE_PATH(g))(guideArticle(g));
 const GUIDE_RE = /^\/(sortirovka|markirovka)\/[a-z0-9-]+$/;
+// a link in an article's text to a merged guide goes straight to its article (no redirect on the way)
+const guideHref = u => (g => g ? guideUrl(g) : u)(RECYCLE_PAGES.find(g=>GUIDE_PATH(g)===String(u).replace(/[?#].*$/,'')));
 const guideOf = path => RECYCLE_PAGES.find(g=>GUIDE_PATH(g)===path);
 const guideRef = s => s==='markirovka' ? {url:'/markirovka', name:'Маркировка пластика', ic:'🔎'} : (g => g && {url:guideUrl(g), name:g.name, ic:g.ic})(RECYCLE_PAGES.find(g=>g.s===s));
 const ACCEPT_LVL = ['Почти не принимают','Принимают редко','Принимают в части пунктов','Принимают часто'];
@@ -1486,7 +1488,7 @@ function mdInline(text){
     plain(text.slice(last, m.index));
     if (m[1]) out.push(h('strong',null,m[1]));
     else if (m[2] || m[5]) out.push(h('em',null,m[2] || m[5]));
-    else if (MD_LINK.test(m[4])) out.push(h('a',{href:m[4], target:m[4][0]==='/' ? null : '_blank', rel:m[4][0]==='/' ? null : 'noopener'}, m[3]));
+    else if (MD_LINK.test(m[4])) out.push(h('a',{href:guideHref(m[4]), target:m[4][0]==='/' ? null : '_blank', rel:m[4][0]==='/' ? null : 'noopener'}, m[3]));
     else out.push(m[0]);
     last = re.lastIndex;
   }
@@ -2060,12 +2062,21 @@ function readerBar(){
   PAGE_UNSUBS.push(close);
 }
 
-// «read also»: the articles just before and after this one in the journal, then the newest — so every article is linked
-// from its neighbours (the same rule as relatedArticles in pb_hooks/seo.js)
-function relatedArticles(it){
-  const list = liveArticles(), i = list.indexOf(it);
-  return [list[i-1], list[i+1]].concat(list).filter((a,j,all)=>a && a!==it && all.indexOf(a)===j).slice(0,4);
+// «Читайте также»: two articles on the same topic (most words of the title in common), then the ones just before and
+// after it in the journal, then the newest — so every article is linked from its neighbours and from its topic.
+// Self-contained on purpose: pb_hooks/seo.js reads this very function from here, the server page shows the same links.
+function relatedTo(list, it){
+  const STOP = ['чтобы','какие','какой','какая','когда','если','дома','своей','свою','свои','этого','можно','нельзя','лучше','самые','самом','деле','простыми','словами','реально','который','которые','заменить','начинающих','почему','простых','шагов','идей','правил','список','пошаговая','пошаговый','инструкция','честно','своем','своими','вместо','делать','сделать','есть','того','этот','весь','всех'];
+  const stems = a => new Set(String(a.title||'').toLowerCase().replace(/ё/g,'е').split(/[^a-zа-я0-9]+/).filter(w=>w.length>=4 && STOP.indexOf(w)<0).map(w=>w.slice(0,5)));
+  const mine = stems(it), i = list.indexOf(it);
+  const topical = list.map((a,j)=>({a, j, n:a===it ? 0 : [...stems(a)].filter(w=>mine.has(w)).length}))
+    .filter(x=>x.n>0).sort((x,y)=>y.n-x.n || x.j-y.j).slice(0,2).map(x=>x.a);
+  return topical.concat([list[i-1], list[i+1]], list).filter((a,j,all)=>a && a!==it && all.indexOf(a)===j).slice(0,4);
 }
+const relatedArticles = it => relatedTo(liveArticles().filter(a=>a===it || NOINDEX_ARTICLES.indexOf(a.id)<0), it);
+// the title in the browser tab and in search results: the short search title when Dasha filled it in, else the article's
+// title, with « — DashaBotanika» only while the whole stays within 70 characters (the same in pb_hooks/seo.js)
+const artTitle = a => a.seo_title || (a.title.length <= 52 ? a.title+' — DashaBotanika' : a.title);
 function articlePage(path){
   const key = decodeURIComponent(path.split('/')[2]||'');
   // old addresses keep working after the address is changed (old_slugs)
@@ -2077,7 +2088,7 @@ function articlePage(path){
     h('h1',null,'Статья не найдена'), h('p',{class:'lead'},'Возможно, её переименовали или убрали. Загляните в журнал — там все статьи.'),
     h('a',{class:'btn',href:'/zhurnal'},'Все статьи')))]};
   // the same title as the server page (pb_hooks/seo.js): the short search title when it is filled in
-  return {title:it.seo_title || it.title+' — DashaBotanika', render:()=>{
+  return {title:artTitle(it), render:()=>{
     live(()=>{ if (COM.uid) markRead(it.id); });
     setTimeout(readerBar);
     const others = relatedArticles(it);
@@ -2463,17 +2474,17 @@ const PAGES = {
   '/darom': {title:'Вещи даром: отдать ненужное тем, кому пригодится — DashaBotanika', render:()=>{ SEC_H1 = true; DAROM.filter.city = ''; return [marketSection()]; }},
   '/eko-test': {title:'Эко-экзамен с сертификатом — DashaBotanika', render:()=>{ SEC_H1 = true; return [examSection()]; }},
   '/politika': {title:'Политика конфиденциальности — DashaBotanika', render:()=>[privacyPage()]},
-  '/servisy': {title:'Полезные сервисы для экологии: куда сдать вторсырьё — DashaBotanika', render:()=>{ SEC_H1 = true; return [servicesSection(), guideIndex('mat')]; }},
-  '/eda': {title:'Эко-еда: сезонные продукты, рецепты без отходов и меню на неделю — DashaBotanika', render:()=>{ SEC_H1 = true; return [foodSection(), menuSection(), cafesSection(), helperSection(['food','pack'])]; }},
-  '/sortirovka': {title:'Как сортировать мусор дома: что куда сдавать и калькулятор пользы — DashaBotanika', render:()=>{ SEC_H1 = true; return [sortGuide(), guideIndex('mat'), calcSection(), helperSection(['pack','services'])]; }},
+  '/servisy': {title:'Куда сдать вторсырьё, батарейки и технику — DashaBotanika', render:()=>{ SEC_H1 = true; return [servicesSection(), guideIndex('mat')]; }},
+  '/eda': {title:'Эко-еда: сезонные продукты и рецепты без отходов — DashaBotanika', render:()=>{ SEC_H1 = true; return [foodSection(), menuSection(), cafesSection(), helperSection(['food','pack'])]; }},
+  '/sortirovka': {title:'Как сортировать мусор дома: что куда сдавать — DashaBotanika', render:()=>{ SEC_H1 = true; return [sortGuide(), guideIndex('mat'), calcSection(), helperSection(['pack','services'])]; }},
   '/markirovka': {title:'Маркировка пластика 1–7: расшифровка цифр в треугольнике', render:()=>markingHub()},
-  '/moda': {title:'Эко-мода: капсульный гардероб, ткани и вторая жизнь вещей — DashaBotanika', render:()=>{ SEC_H1 = true; return [fashionSection(), marketTeaser(), goodsSection(true)]; }},
+  '/moda': {title:'Эко-мода: капсульный гардероб и ткани — DashaBotanika', render:()=>{ SEC_H1 = true; return [fashionSection(), marketTeaser(), goodsSection(true)]; }},
   '/vozduh': {title:'Чистота воздуха в вашем городе сейчас и прогноз — DashaBotanika', render:()=>{ SEC_H1 = true; return [airSection(), aboutBlock('/vozduh')]; }},
   '/mify': {title:'Мифы о переработке и экологии: что правда, а что нет — DashaBotanika', render:()=>{ SEC_H1 = true; return [mythsSection(), examTeaser()]; }},
   '/igra': {title:'Игра «Эко-уборка»: сортируй мусор на скорость — DashaBotanika', render:()=>{ SEC_H1 = true; return [gameSection(), aboutBlock('/igra'), examTeaser()]; }},
   '/mir': {title:'Счастливый мир участников DashaBotanika', render:()=>{ SEC_H1 = true; return [worldSection(), aboutBlock('/mir')]; }},
   '/zhurnal': {title:'Журнал: статьи и новости об экологичной жизни — DashaBotanika', render:()=>{ SEC_H1 = true; return [journalSection()]; }},
-  '/o-proekte': {title:'О проекте DashaBotanika: Даша, контакты и обратная связь — DashaBotanika', render:()=>[aboutSection(true), feedbackSection(), contactsSection()]},
+  '/o-proekte': {title:'О проекте DashaBotanika: Даша, контакты и обратная связь', render:()=>[aboutSection(true), feedbackSection(), contactsSection()]},
 };
 let SEC_H1 = false, PAGE_UNSUBS = [];
 function currentPath(){ const p = location.pathname.replace(/\/+$/,'') || '/'; return PAGES[p] || ART_RE.test(p) || CITY_RE.test(p) || GUIDE_RE.test(p) || DAROM_ITEM_RE.test(p) || DAROM_CITY_RE.test(p) ? p : '/'; }
