@@ -1,5 +1,6 @@
 // SEO-шлифовка (19.12.2026):
-// - заголовок вкладки ≤ 70 знаков: « — DashaBotanika» только пока влезает; длиннее может быть лишь сам заголовок статьи;
+// - заголовок вкладки ≤ 70 знаков: « — DashaBotanika» только пока влезает, длинным статьям — короткий (SHORT_TITLES);
+// - игра, мир, эко-тест — noindex и не в карте сайта; «Сезонные продукты осенью» → 301 «Зимние витамины»;
 // - ссылки в тексте статей на склеенный справочник ведут сразу на статью, без перенаправления (сайт и сервер);
 // - «Читайте также»: статьи по теме + соседние; на сайте те же, что на странице сервера, без скрытой новости.
 // Нужен стенд с сайтом и PocketBase, в базе — статьи сайта:  BASE=http://localhost:8088 node tests/seo_polish_ui.js
@@ -17,9 +18,20 @@ const un = (s) => (s || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').repla
   for (const u of urls) {
     const t = un((strip(await (await fetch(B + u)).text()).match(/<title>([\s\S]*?)<\/title>/) || [])[1]);
     const a = arts.find((x) => u === '/zhurnal/' + (x.slug || x.id));
-    if (t.length > 70 && !(a && !a.seo_title && t === a.title)) long.push(u + ' (' + t.length + ')');
+    if (t.length > 70) long.push(u + ' (' + t.length + ')');
   }
-  check('every title ≤ 70, except an article\'s own long title (' + long.join(', ') + ')', long.length === 0);
+  check('every title ≤ 70 (' + long.join(', ') + ')', long.length === 0);
+  // service pages without search demand: on the site, noindex, not in the sitemap
+  for (const u of ['/igra', '/mir', '/eko-test']) {
+    const h = await (await fetch(B + u)).text();
+    check(`${u}: noindex, not in the sitemap, the page itself is there`, h.includes('<meta name="robots" content="noindex, follow">') && !sm.includes('dashabotanika.ru' + u + '<') && /<h1/.test(strip(h)));
+  }
+  // the sixth pair: «Сезонные продукты осенью» → «Зимние витамины»
+  const sez = arts.find((x) => x.id === 'a5r175me'), zim = arts.find((x) => x.id === 'ackt8qkf');
+  if (sez && zim) {
+    const r = await fetch(B + '/zhurnal/' + sez.slug, { redirect: 'manual' });
+    check('«Сезонные продукты осенью» → 301 «Зимние витамины», not in the sitemap', r.status === 301 && (r.headers.get('location') || '').endsWith('/zhurnal/' + zim.slug) && !sm.includes(sez.slug));
+  }
   // a link to a merged guide inside an article's text
   const withLink = arts.find((a) => /\]\(\/sortirovka\/(odezhda|batareyki|tekhnika|lampochki|tetrapak)\)/.test(a.body || ''));
   const b = await chromium.launch();

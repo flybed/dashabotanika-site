@@ -114,7 +114,7 @@ function constants() {
     try { out[name] = m ? new Function(`return ${m[1]}`)() : [] } catch (err) { out[name] = [] }
   })
   // объекты-справочники (одной строкой: const X = {…};)
-  ;["MAT_WHERE", "MOVED_ARTICLES", "GUIDE_ARTICLE"].forEach((name) => {
+  ;["MAT_WHERE", "MOVED_ARTICLES", "GUIDE_ARTICLE", "SHORT_TITLES"].forEach((name) => {
     const m = src.match(new RegExp(`const ${name} = (\\{[\\s\\S]*?\\});`))
     try { out[name] = m ? new Function(`return ${m[1]}`)() : {} } catch (err) { out[name] = {} }
   })
@@ -386,7 +386,7 @@ function relatedArticles(list, it) {
 }
 // заголовок вкладки и в поиске: короткий поисковый, если Даша его заполнила, иначе заголовок статьи; « — DashaBotanika»
 // — только пока всё вместе не длиннее 70 знаков (то же artTitle в app.js)
-const artTitle = (a) => a.seo_title || (a.title.length <= 52 ? `${a.title} — DashaBotanika` : a.title)
+const artTitle = (a, k) => a.seo_title || ((t) => (t.length <= 52 ? `${t} — DashaBotanika` : t))(((k && k.SHORT_TITLES) || {})[a.id] || a.title)
 // ссылка в тексте статьи на склеенный справочник — сразу на статью (g._to ставит linkGuides)
 function fixGuideHrefs(html, k) {
   const to = {}
@@ -720,7 +720,7 @@ function page(path, d, k, app) {
     const faq = articleFaq(a.body)
     const about = d.about || {}, bio = String(about.text || "").split(/\n{2,}/)[0].replace(/\s*\(Этот текст.*$/, "").trim()
     return Object.assign(base, {
-      title: artTitle(a), description: desc, type: "article", canonical: url, image,
+      title: artTitle(a, k), description: desc, type: "article", canonical: url, image,
       noindex: (k.NOINDEX_ARTICLES || []).indexOf(a.id) >= 0, robots: "noindex, follow",
       crumbs: [["Журнал", "/zhurnal"], [a.title, url]],
       ld: [{ "@type": "Article", headline: a.seo_title || a.title, description: desc, abstract: a.answer || undefined, datePublished: a.date || undefined,
@@ -780,10 +780,15 @@ function liteData(d, path) {
   return Object.assign({}, d, { articles, _lite: true })
 }
 
+// служебные разделы без поискового спроса (решение владельца 19.12.2026; Яндекс уже исключил их как некачественные):
+// на сайте остаются, поисковикам — noindex и нет в карте сайта
+const NOINDEX_PAGES = ["/igra", "/mir", "/eko-test"]
+
 function render(app, path) {
   const tpl = read(`${SITE}/index.html`)
   const d = content(app, tpl), k = linkGuides(d, constants())
   let p = page(path, d, k, app), status = 200
+  if (p && NOINDEX_PAGES.indexOf(path) >= 0) { p.noindex = true; p.robots = "noindex, follow" }
   if (p && p.status) status = p.status
   if (!p) { p = page("/", d, k, app); status = 404; p.noindex = true; p.title = "Страница не найдена — DashaBotanika" }
   const url = ORIGIN + (p.canonical || path)
@@ -832,6 +837,7 @@ function pageUrls(app) {
   const urls = [["/", "weekly", "1.0"], ["/zhurnal", "daily", "0.9"], ["/eda", "monthly", "0.8"], ["/sortirovka", "monthly", "0.8"], ["/servisy", "weekly", "0.8"], ["/moda", "monthly", "0.7"],
     ["/tovary", "monthly", "0.8"], ["/darom", "daily", "0.8"], ["/eko-test", "monthly", "0.7"], ["/igra", "monthly", "0.6"], ["/mify", "monthly", "0.7"], ["/vozduh", "monthly", "0.6"], ["/mir", "weekly", "0.5"], ["/o-proekte", "monthly", "0.5"]]
     // пустой каталог «Вещей даром» скрыт от поиска (см. page) — и в карте сайта его нет
+    .filter(([u]) => NOINDEX_PAGES.indexOf(u) < 0)
     .filter(([u]) => u !== "/darom" || (d.market || []).some((it) => !it.example) || listings(app).length > 0)
     .map(([u, f, p]) => `  <url><loc>${ORIGIN}${u}</loc><changefreq>${f}</changefreq><priority>${p}</priority></url>`)
   urls.push(`  <url><loc>${ORIGIN}/markirovka</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`)
