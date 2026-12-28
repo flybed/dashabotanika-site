@@ -383,7 +383,10 @@ const MARK_FAQ = [
   ['Что делать, если на упаковке нет цифры?', 'Поищите буквенный код на дне, крышке или этикетке. Если маркировки нет совсем, уточните в своём пункте приёма, берёт ли он такую упаковку.'],
 ];
 // статьи, которые объединены со страницей сайта: адрес статьи навсегда (301) ведёт туда, в журнале её не видно
-const MOVED_ARTICLES = {'ah338y2n':'/markirovka'};
+const MOVED_ARTICLES = {'ah338y2n':'/markirovka', 'a5r175me':'/zhurnal/zimnie-vitaminy-iz-mestnyh-produktov-chto-est-v-noyabre-vmesto-aptechnyh-banoche'};
+// короткий поисковый заголовок для статей, у которых свой длиннее 70 знаков и поле «поисковый заголовок» не заполнено
+// (19.12.2026): Яндекс и Google обрезают длинные; свой seo_title из редактора важнее. Сама статья не меняется
+const SHORT_TITLES = {'ag26tl4l':'Микропластик при стирке: как стирать синтетику', 'a6mvf7dg':'Своп вещей с друзьями: как устроить обмен одеждой', 'ajmx1jz1':'Какие ткани самые экологичные: лён, конопля, хлопок', 'a5m3uafu':'Новый год без горы мусора: упаковка, украшения, ёлка', 'awebmp4t':'Эко-подарки на Новый год до 1000 ₽: 12 идей', 'av7va77k':'Как заморозить зелень, ягоды и овощи без потерь вкуса', 'ahhxhyup':'Как ухаживать за одеждой, чтобы она служила дольше', 'ackt8qkf':'Зимние витамины из местных продуктов: что есть в ноябре', 'a1ybc2zd':'Кофе с собой в свою кружку: как попросить и где скидка', 'ad5t3qeb':'Растительный белок: чем заменить мясо пару раз в неделю', 'aag2h1bz':'Что приготовить из вчерашнего хлеба: гренки, сухари и идеи', 'a7j6byjy':'Как отказаться от лишних чеков, листовок и пробников', 'a7yvopxr':'Как не забывать шопер и отказаться от пакетов', 'al0z6tzj':'Пищевые отходы в многоквартирном доме: что делать', 'a92hxl8x':'Как хранить овощи и зелень, чтобы не выбрасывать', 'aou4wliv':'Стирка без вреда: экологичный порошок и температура'};
 // статьи, которые не нужно показывать поисковикам (короткие новости о сайте): на сайте остаются
 const NOINDEX_ARTICLES = ['a3'];
 // справочник «Куда сдать», склеенный со статьёй журнала на ту же тему (решение владельца 19.12.2026: поисковики видели
@@ -2076,7 +2079,7 @@ function relatedTo(list, it){
 const relatedArticles = it => relatedTo(liveArticles().filter(a=>a===it || NOINDEX_ARTICLES.indexOf(a.id)<0), it);
 // the title in the browser tab and in search results: the short search title when Dasha filled it in, else the article's
 // title, with « — DashaBotanika» only while the whole stays within 70 characters (the same in pb_hooks/seo.js)
-const artTitle = a => a.seo_title || (a.title.length <= 52 ? a.title+' — DashaBotanika' : a.title);
+const artTitle = a => a.seo_title || (t => t.length <= 52 ? t+' — DashaBotanika' : t)(SHORT_TITLES[a.id] || a.title);
 function articlePage(path){
   const key = decodeURIComponent(path.split('/')[2]||'');
   // old addresses keep working after the address is changed (old_slugs)
